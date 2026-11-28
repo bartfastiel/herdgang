@@ -66,6 +66,9 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'root' }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      WG_CI_KEY: ${{ secrets.WG_CI_KEY }}
+      WG_CI_ADDRESS: ${{ vars.WG_CI_ADDRESS }}
+      WG_SERVER_PUB: ${{ vars.WG_SERVER_PUB }}
       APP_HOST: ${{ vars.HERDGANG_HOST }}
     steps:
       - uses: actions/checkout@v4
@@ -105,6 +108,9 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'root' }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      WG_CI_KEY: ${{ secrets.WG_CI_KEY }}
+      WG_CI_ADDRESS: ${{ vars.WG_CI_ADDRESS }}
+      WG_SERVER_PUB: ${{ vars.WG_SERVER_PUB }}
       PREVIEW_PATH: ${{ vars.HERDGANG_PREVIEW_PATH }}
       PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       URL: ${{ needs.prerequisites.outputs.preview_base }}/pr-${{ github.event.pull_request.number }}/
@@ -142,6 +148,9 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'root' }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      WG_CI_KEY: ${{ secrets.WG_CI_KEY }}
+      WG_CI_ADDRESS: ${{ vars.WG_CI_ADDRESS }}
+      WG_SERVER_PUB: ${{ vars.WG_SERVER_PUB }}
       PREVIEW_PATH: ${{ vars.HERDGANG_PREVIEW_PATH }}
       PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
       GH_TOKEN: ${{ github.token }}
