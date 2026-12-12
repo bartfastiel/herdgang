@@ -7,9 +7,10 @@ import { recipePdf } from '../pdf/recipe-pdf.ts';
 import { changedAmounts, diffLines, shoppingList } from '../recipe/compare.ts';
 import { context } from '../recipe/context.ts';
 import { allSteps, inline, type Ingredient, type Recipe, type Step } from '../recipe/format.ts';
+import { timeLine } from '../recipe/time.ts';
 import { choiceLabel, choices, fmtFraction, show, type Choice } from '../recipe/units.ts';
 import { photoImg, shrink } from '../photos.ts';
-import { addComment, addPhoto, deleteComment, deletePhoto, deleteRecipe, editComment, entry, mine, parsed, versionOf, type Entry } from '../state.ts';
+import { addComment, addPhoto, deleteComment, deletePhoto, deleteRecipe, editComment, entry, favorites, mine, parsed, setFavorite, versionOf, type Entry } from '../state.ts';
 import { canEdit, currentMode, isOwner } from '../sync.ts';
 import { byKey, cancel, extend, onTimers, remaining, running, start, type TimerDef } from '../timers.ts';
 import { add, clear, confirmButton, fmtDateTime, h, toast } from '../ui/dom.ts';
@@ -29,15 +30,17 @@ interface Ui {
   target?: number;
   units: Record<string, Choice>;
   done: number[];
+  /** ingredient lines already added */
+  added: number[];
   got: string[];
 }
 
 function loadUi(key: string): Ui {
   try {
     const v = JSON.parse(sessionStorage.getItem('herdgang.ui.' + key) || 'null') as Ui | null;
-    if (v) return { units: v.units || {}, done: v.done || [], got: v.got || [], target: v.target };
+    if (v) return { units: v.units || {}, done: v.done || [], added: v.added || [], got: v.got || [], target: v.target };
   } catch {}
-  return { units: {}, done: [], got: [] };
+  return { units: {}, done: [], added: [], got: [] };
 }
 
 function saveUi(key: string, ui: Ui): void {
@@ -94,7 +97,7 @@ export function recipeView(root: HTMLElement, id: string, params: URLSearchParam
   });
   root.appendChild(
     h('div', { class: 'facts' },
-      r.time ? h('span', null, '⏱ ' + r.time) : null,
+      timeLine(r) ? h('span', null, '⏱ ' + timeLine(r)) : null,
       h('span', { class: 'badge' }, 'Version ' + version),
       e.comments.length ? h('span', { class: 'badge warn' }, '💬 ' + e.comments.length) : null,
       kcal.el),
@@ -142,6 +145,7 @@ export function recipeView(root: HTMLElement, id: string, params: URLSearchParam
             yieldOut,
             h('button', { type: 'button', 'aria-label': 'mehr', onclick: () => stepYield(1) }, '+'))
         : null,
+      favoriteButton(e),
       photoButton(e),
       h('button', { type: 'button', onclick: () => downloadPdf(e, rev, r, factor(), ui, version) }, '⤓ PDF'),
       screenLockSupported() ? screenBtn : null,
@@ -205,6 +209,19 @@ export function recipeView(root: HTMLElement, id: string, params: URLSearchParam
     }, 50);
   }
   return cleanupAll;
+}
+
+/** marks the recipe as a favourite of the current person; the start page shows those first */
+function favoriteButton(e: Entry): HTMLElement {
+  const b = h('button', { type: 'button', class: 'fav' });
+  const show = () => {
+    const on = !!favorites()[e.recipe.id];
+    b.textContent = (on ? '★' : '☆') + ' Favorit';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  };
+  b.addEventListener('click', () => void setFavorite(e.recipe.id, !favorites()[e.recipe.id]).then(show));
+  show();
+  return b;
 }
 
 // ---- Fotos ----------------------------------------------------------------------------------------------------------
@@ -295,6 +312,24 @@ function ingredientRow(ing: Ingredient, ui: Ui, saveKey: string, factor: number,
   return row;
 }
 
+/** adds or removes a number; true if it is in the list afterwards */
+function flip(list: number[], x: number): boolean {
+  const i = list.indexOf(x);
+  if (i >= 0) list.splice(i, 1);
+  else list.push(x);
+  return i < 0;
+}
+
+/** a tap on the text itself – not on a button or an „i“ in it, and not the end of selecting text */
+function onPlainTap(el: HTMLElement, run: () => void): void {
+  el.addEventListener('click', (ev) => {
+    if ((ev.target as Element).closest('button, a, [role="button"]')) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    run();
+  });
+}
+
 function timerDef(e: Entry, rev: Revision, r: Recipe, n: number, t: Step['timers'][number]): TimerDef {
   return { key: rev.id + ':' + t.line, seconds: t.seconds, label: t.label, text: t.text, recipeId: e.recipe.id, recipeTitle: r.title, step: n };
 }
@@ -305,14 +340,14 @@ function timerRow(def: TimerDef): HTMLElement {
     clear(wrap);
     const run = byKey(def.key);
     if (!run) {
-      wrap.appendChild(h('button', { type: 'button', class: 'timer-btn', onclick: () => (start(def), render()) }, h('span', { class: 'dur' }, '⏱ ' + def.label), h('span', null, def.text)));
+      wrap.appendChild(h('button', { type: 'button', class: 'timer-btn', onclick: () => (start(def), render()) }, h('span', { class: 'dur' }, '⏱ ' + def.label), h('span', null, 'dann: ' + def.text)));
       return;
     }
     wrap.appendChild(
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'timer-btn grow ' + (run.ringing ? 'ring' : 'run'), 'data-run': run.id, onclick: () => run.ringing && cancel(run.id) },
           h('span', { class: 'dur' }, (run.ringing ? '⏰ ' : '⏱ ') + remaining(run)),
-          h('span', null, run.ringing ? def.text + ' – Erledigt' : def.text)),
+          h('span', null, run.ringing ? def.text + ' – Erledigt' : 'dann: ' + def.text)),
         h('button', { type: 'button', 'aria-label': 'eine Minute mehr', onclick: () => extend(run.id, 1) }, '+1'),
         confirmButton('✕', 'Stopp?', () => cancel(run.id))),
     );
@@ -347,7 +382,15 @@ function stepsTab(root: HTMLElement, e: Entry, rev: Revision, r: Recipe, ui: Ui,
       if (anchor) anchor.classList.add('open');
     };
     const ings = h('div', { class: 'ings' });
-    for (const ing of step.ingredients) ings.appendChild(ingredientRow(ing, ui, rev.id, factor, ing.tip ? () => toggleTip('ing' + ing.line, ing.name, ing.tip as string) : undefined));
+    for (const ing of step.ingredients) {
+      const row = ingredientRow(ing, ui, rev.id, factor, ing.tip ? () => toggleTip('ing' + ing.line, ing.name, ing.tip as string) : undefined);
+      row.classList.toggle('added', ui.added.indexOf(ing.line) >= 0);
+      onPlainTap(row, () => {
+        row.classList.toggle('added', flip(ui.added, ing.line));
+        saveUi(rev.id, ui);
+      });
+      ings.appendChild(row);
+    }
     const text = h('p', null);
     let k = 0;
     for (const seg of inline(step.text)) {
@@ -372,15 +415,16 @@ function stepsTab(root: HTMLElement, e: Entry, rev: Revision, r: Recipe, ui: Ui,
       type: 'button',
       class: 'num',
       'aria-label': `Schritt ${n} ${ui.done.indexOf(n) >= 0 ? 'erledigt' : 'als erledigt markieren'}`,
-      onclick: () => {
-        const i = ui.done.indexOf(n);
-        if (i >= 0) ui.done.splice(i, 1);
-        else ui.done.push(n);
-        saveUi(rev.id, ui);
-        el.classList.toggle('done', i < 0);
-      },
+      onclick: () => toggleDone(),
     }, String(n));
+    const toggleDone = () => {
+      const done = flip(ui.done, n);
+      saveUi(rev.id, ui);
+      el.classList.toggle('done', done);
+      num.setAttribute('aria-label', `Schritt ${n} ${done ? 'erledigt' : 'als erledigt markieren'}`);
+    };
     const instr = h('div', { class: 'instr' }, h('div', { class: 'text' }, num, text));
+    onPlainTap(instr, toggleDone);
     // info texts, warnings and timers use the full width below the two columns
     const extra = h('div', { class: 'extra' }, tips);
     for (const c of step.callouts) extra.appendChild(h('p', { class: 'callout' }, '⚠ ' + c));

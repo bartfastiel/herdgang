@@ -29,7 +29,7 @@ export interface Config {
 export const SESSION_COOKIE = '__Host-hg';
 const SESSION_TTL = 90 * 24 * 3600 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
-export const STORES = ['recipes', 'revisions', 'comments', 'foods', 'cooked', 'photos'];
+export const STORES = ['recipes', 'revisions', 'comments', 'foods', 'cooked', 'photos', 'favorites'];
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_LIMIT = 4 * 1024 * 1024;
 export const ROLES = ['owner', 'editor', 'reader'];
@@ -234,16 +234,17 @@ export function createApp(cfg: Config) {
   const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
   /**
-   * whether this user may write this record: readers only comment, add photos and note that they made a recipe; those
-   * only in their own name, changed only by their author or an owner
+   * whether this user may write this record: readers only comment, add photos, mark favourites and note that they
+   * made a recipe; those only in their own name, changed only by their author or an owner
    */
   function allowed(s: Session, r: string, store: string, data: unknown, old: { json: string; deleted: number } | undefined): boolean {
-    if (store !== 'comments' && store !== 'cooked' && store !== 'photos') return r === 'owner' || r === 'editor';
+    if (store !== 'comments' && store !== 'cooked' && store !== 'photos' && store !== 'favorites') return r === 'owner' || r === 'editor';
     const author = (x: unknown) => {
       const a = x && typeof x === 'object' ? (x as { author?: { id?: unknown } }).author : undefined;
       return a && typeof a.id === 'string' ? a.id : null;
     };
-    if (old) {
+    // a favourite keeps its id: after removing it, the same person may mark the recipe again
+    if (old && !(store === 'favorites' && old.deleted)) {
       const was = author(JSON.parse(old.json));
       if (was !== s.userId && r !== 'owner') return false;
     }

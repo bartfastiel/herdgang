@@ -102,11 +102,19 @@ test('cooking with a recipe: amounts, info, timers, feedback, versions, PDF, inv
   await expect(page.locator('#s-1 .ings')).toContainText('313 g');
   await page.getByRole('button', { name: 'weniger' }).click();
 
+  // tapping the text of a step or an ingredient fades it, tapping again brings it back
+  await page.locator('#s-1 .instr p').click({ position: { x: 5, y: 8 } });
+  await expect(page.locator('#s-1')).toHaveClass(/done/);
+  await page.locator('#s-1 .instr p').click({ position: { x: 5, y: 8 } });
+  await expect(page.locator('#s-1')).not.toHaveClass(/done/);
+  await page.locator('#s-1 .ing .nm').first().click();
+  await expect(page.locator('#s-1 .ing').first()).toHaveClass(/added/);
+
   // two timers at once; the first one rings with the step's text until "Erledigt"
   await page.locator('#s-2').getByRole('button', { name: /20 min/ }).click();
   await page.locator('#s-3').getByRole('button', { name: /2 min/ }).click();
   await expect(page.locator('#timerbar .tchip')).toHaveCount(2);
-  await expect(page.locator('#timerbar')).toContainText('Pfannkuchen wenden');
+  await expect(page.locator('#timerbar')).toContainText('dann: Pfannkuchen wenden');
   await page.clock.fastForward('02:05');
   await expect(page.locator('.alarm')).toBeVisible();
   await expect(page.locator('.alarm h2')).toHaveText('Pfannkuchen wenden');
@@ -178,6 +186,43 @@ test('cooking with a recipe: amounts, info, timers, feedback, versions, PDF, inv
   await page.getByRole('button', { name: '⤓ PDF' }).click();
   const file = await (await download).path();
   expect(readFileSync(file).subarray(0, 8).toString()).toBe('%PDF-1.4');
+
+  // start page: filter by time and several tags, favourites first
+  await page.getByRole('link', { name: 'Zurück' }).click();
+  const mk = (title: string, total: string, tags: string) => execFileSync('node', ['dist-server/cli.mjs', 'commit', 'new', '--cookbook', 'Testküche', '--message', 'Test'], { env, input: `# ${title}\nErgibt: 4 Portionen\nGesamtzeit: ${total}\nSchlagworte: ${tags}\n\nKochen.\n` });
+  mk('Hefezopf', '5 h', 'Backen, Süß');
+  mk('Rührei', '15 min', 'Kochen, Herzhaft');
+  await page.reload();
+  await expect(page.locator('.item')).toHaveCount(3);
+  await noOverflow(page);
+  await page.getByRole('button', { name: /^45 min/ }).click();
+  await expect(page.locator('.item')).toHaveCount(2);
+  await page.getByRole('button', { name: /^45 min/ }).click();
+  await page.getByRole('button', { name: /^über 4 h/ }).click();
+  await expect(page.locator('.item h3')).toHaveText(['Hefezopf']);
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('button', { name: /^Schlagworte/ }).click();
+  await page.getByRole('button', { name: /^Süß/ }).click();
+  await expect(page.locator('.item')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Herzhaft/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Backen/ }).click();
+  await expect(page.locator('.item h3')).toHaveText(['Hefezopf']);
+  await noOverflow(page);
+  await page.getByRole('button', { name: 'Backen entfernen' }).click();
+  await expect(page.locator('.item')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await page.getByRole('button', { name: 'Favorit: Rührei' }).click();
+  await expect(page.getByRole('button', { name: /Favoriten \(1\)/ })).toBeVisible();
+  await expect(page.locator('.item')).toHaveCount(3);
+  await page.getByRole('button', { name: /Favoriten \(1\)/ }).click();
+  await expect(page.locator('.item h3')).toHaveText(['Rührei']);
+  await page.getByRole('link', { name: /Rührei/ }).click();
+  await expect(page.getByRole('button', { name: '★ Favorit' })).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.getByRole('button', { name: '★ Favorit' })).toBeVisible();
+  await page.getByRole('link', { name: 'Zurück' }).click();
+  await expect(page.getByRole('heading', { name: 'Lange nicht gekocht' })).toBeVisible();
+  await expect(page.locator('.item')).toHaveCount(1);
 
   // invite someone from the app
   await page.getByRole('link', { name: 'Einstellungen' }).click();

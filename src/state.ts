@@ -1,6 +1,6 @@
 // Cookbook data in memory, derived views (recipe with its versions and feedback) and all changes (mirrored to IndexedDB).
 import { loadAll, newId, put, putBlobs, remove, type DataSet } from './data/store.ts';
-import type { Comment, Cooked, FoodChoice, Photo, RecipeRec, Revision } from './data/types.ts';
+import type { Comment, Cooked, Favorite, FoodChoice, Photo, RecipeRec, Revision } from './data/types.ts';
 import { parse, type Parsed } from './recipe/format.ts';
 import { foodKey } from './recipe/nutrition.ts';
 import { author } from './sync.ts';
@@ -16,7 +16,7 @@ export interface Entry {
   title: string;
 }
 
-let data: DataSet = { recipes: [], revisions: [], comments: [], foods: [], cooked: [], photos: [] };
+let data: DataSet = { recipes: [], revisions: [], comments: [], foods: [], cooked: [], photos: [], favorites: [] };
 let list: Entry[] = [];
 const parsedCache = new Map<string, Parsed>();
 
@@ -162,6 +162,32 @@ export function cookedCounts(): Record<string, number> {
   const out: Record<string, number> = {};
   for (const c of data.cooked) if (c.author.id === me) out[c.recipeId] = (out[c.recipeId] || 0) + 1;
   return out;
+}
+
+/** when the current person last made each recipe */
+export function lastCooked(): Record<string, number> {
+  const me = author().id;
+  const out: Record<string, number> = {};
+  for (const c of data.cooked) if (c.author.id === me) out[c.recipeId] = Math.max(out[c.recipeId] || 0, c.created);
+  return out;
+}
+
+/** favourites of the current person: recipe id → when it was marked */
+export function favorites(): Record<string, number> {
+  const me = author().id;
+  const out: Record<string, number> = {};
+  for (const f of data.favorites) if (f.author.id === me) out[f.recipeId] = f.created;
+  return out;
+}
+
+export async function setFavorite(recipeId: string, on: boolean): Promise<void> {
+  const me = author();
+  const id = me.id + '.' + recipeId;
+  if (on) {
+    const f: Favorite = { id, recipeId, author: me, created: Date.now() };
+    await put([{ store: 'favorites', value: f }]);
+  } else await remove('favorites', id);
+  await reload();
 }
 
 /** whether the current person may change this comment or photo */

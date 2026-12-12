@@ -39,7 +39,7 @@ test('recipe PDF is well-formed, scaled, and keeps umlauts', () => {
   assert.match(s, /\(4\) Tj/);
   assert.match(s, /Version 3/);
   assert.match(s, /einr\\374hren/);
-  assert.match(s, /Timer 20 min: /);
+  assert.match(s, /Timer 20 min, dann: /);
   // fits on one page, with the explanations
   assert.deepEqual(pdfFit(r, { factor: 1, version: 1, date: 0 }), { scale: 1, tips: true, extras: true, pages: 1 });
 });

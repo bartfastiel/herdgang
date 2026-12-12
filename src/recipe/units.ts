@@ -80,6 +80,12 @@ const KNOWN: Known[] = [
   { re: /essig|balsamico|wasser|saft|wein|brühe|fond|rum|bier|kaffee|espresso/i, density: 1.0 },
 ];
 
+/** what fits into an open hand, in g: whole nuts and kernels, raisins, leaf salad – not ground or chopped */
+const HANDFUL: { re: RegExp; not: RegExp; g: number }[] = [
+  { re: /kerne\b|nüsse|mandeln|pistazien|rosinen|cranberr|sultaninen/i, not: /gemahlen|gehackt|gehobelt|geraspelt|gerieben|mehl|mus\b|blätt|stift|splitter/i, g: 25 },
+  { re: /rucola|feldsalat|babyspinat/i, not: /TK|tiefgekühlt/i, g: 25 },
+];
+
 const VOLUME_ML: Record<string, number> = { ml: 1, l: 1000, EL: 15, TL: 5, Tasse: 250, 'Msp.': 0.5 };
 const COUNT_G: Record<string, number> = { Prise: 0.4, Spritzer: 1, Tropfen: 0.05, Schuss: 15 };
 const PLURAL: Record<string, string> = {
@@ -95,7 +101,13 @@ const PLURAL: Record<string, string> = {
   Glas: 'Gläser',
 };
 
-export type Choice = 'g' | 'ml' | 'EL' | 'TL' | 'count' | 'source';
+export type Choice = 'g' | 'ml' | 'EL' | 'TL' | 'hand' | 'count' | 'source';
+
+function handful(ing: Ingredient): number | undefined {
+  const text = ing.name + ' ' + (ing.note || '');
+  const x = HANDFUL.find((k) => k.re.test(ing.name) && !k.not.test(text));
+  return x && x.g;
+}
 
 export function known(name: string): Known | undefined {
   return KNOWN.find((k) => k.re.test(name));
@@ -144,6 +156,8 @@ export function choices(ing: Ingredient): Choice[] {
     if (ml <= 120) out.push('EL');
     if (ml <= 30) out.push('TL');
   }
+  const hand = handful(ing);
+  if (g !== undefined && hand && g >= hand / 2) out.push('hand');
   if (k === 'volume' && g !== undefined) out.push('source');
   if (g !== undefined && info && info.piece && info.one) out.push('count');
   return out.filter((c, i) => out.indexOf(c) === i);
@@ -223,6 +237,7 @@ export function show(ing: Ingredient, factor: number, choice?: Choice): Shown {
     const exact = k === 'mass' || (k === 'count' && ing.grams !== undefined);
     return { qty: (exact ? '' : '≈ ') + range(ing, factor, fmtGrams, perUnitG), unit: 'g', name: ing.name, approx: approx || !exact };
   }
+  if (c === 'hand') return { qty: '≈ ' + range(ing, factor, (x) => fmtFraction(x, 0.5), perUnitG / (handful(ing) as number)), unit: 'Handvoll', name: ing.name, approx: true };
   if (c === 'ml' || c === 'EL' || c === 'TL') {
     const density = (known(ing.name) as Known).density as number;
     const per = perUnitG / density / (c === 'ml' ? 1 : c === 'EL' ? 15 : 5);
@@ -240,6 +255,7 @@ export function show(ing: Ingredient, factor: number, choice?: Choice): Shown {
 export function choiceLabel(c: Choice, ing: Ingredient): string {
   if (c === 'count') return ing.unit && ing.unit !== 'Stück' ? ing.unit : 'Stück';
   if (c === 'source') return ing.unit || '';
+  if (c === 'hand') return 'Handvoll';
   return c;
 }
 
