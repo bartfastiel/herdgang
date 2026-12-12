@@ -75,7 +75,7 @@ function timerBar(): void {
   for (const t of list) {
     bar.appendChild(
       h('div', { class: 'tchip' + (t.ringing ? ' ring' : '') },
-        h('a', { href: link('recipe', t.recipeId, { step: t.step }) }, h('span', { class: 't' }, remaining(t)), h('span', { class: 'l' }, t.text)),
+        h('a', { href: link('recipe', t.recipeId, { step: t.step }) }, h('span', { class: 't' }, remaining(t)), h('span', { class: 'l' }, 'dann: ' + t.text)),
         h('button', { type: 'button', 'aria-label': 'eine Minute mehr', onclick: () => extend(t.id, 1) }, '+1'),
         h('button', { type: 'button', 'aria-label': 'Timer beenden', onclick: () => cancel(t.id) }, '✕')),
     );

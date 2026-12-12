@@ -4,6 +4,7 @@
 //   Untertitel: saftig und sehr schokoladig
 //   Ergibt: 12 Stück
 //   Zeit: 30 min Arbeit, 3 h gesamt
+//   Gesamtzeit: 200 min                      ← from starting to read until the food is on the table (for filtering)
 //   Schlagworte: Backen, Kuchen
 //   Geräte: Auflaufform 20 × 30 cm, Backpapier, Topf
 //   Hinweis: free text shown above the steps
@@ -69,6 +70,8 @@ export interface Recipe {
   yield?: { amount: number; unit: string };
   yieldText?: string;
   time?: string;
+  /** minutes from starting to read until the food is on the table, with all waiting times */
+  total?: number;
   tags: string[];
   equipment: string[];
   note?: string;
@@ -93,6 +96,7 @@ const HEADER_KEYS: Record<string, keyof Recipe | 'yield'> = {
   untertitel: 'subtitle',
   ergibt: 'yield',
   zeit: 'time',
+  gesamtzeit: 'total',
   schlagworte: 'tags',
   geräte: 'equipment',
   hinweis: 'note',
@@ -259,7 +263,7 @@ export function parse(source: string): Parsed {
     const m = /^([A-Za-zÄÖÜäöüß]+)\s*:\s*(.*)$/.exec(l);
     const key = m ? HEADER_KEYS[m[1].toLowerCase()] : undefined;
     if (!m || !key) {
-      errors.push({ line: i + 1, message: 'Unbekannte Kopfzeile: „' + l + '“ (erlaubt: Untertitel, Ergibt, Zeit, Schlagworte, Geräte, Hinweis, Herkunft, Quelle). Nach dem Kopf eine Leerzeile.' });
+      errors.push({ line: i + 1, message: 'Unbekannte Kopfzeile: „' + l + '“ (erlaubt: Untertitel, Ergibt, Zeit, Gesamtzeit, Schlagworte, Geräte, Hinweis, Herkunft, Quelle). Nach dem Kopf eine Leerzeile.' });
       continue;
     }
     const v = m[2].trim();
@@ -268,6 +272,10 @@ export function parse(source: string): Parsed {
       const y = new RegExp(String.raw`^(${NUM})\s+(.+)$`).exec(v);
       if (y) recipe.yield = { amount: parseNumber(y[1]), unit: y[2].trim() };
       else warnings.push({ line: i + 1, message: '„Ergibt“ ohne Zahl – Mengen lassen sich dann nicht umrechnen.' });
+    } else if (key === 'total') {
+      const d = parseDuration(v);
+      if (d && !d.rest) recipe.total = Math.round(d.seconds / 60);
+      else errors.push({ line: i + 1, message: '„Gesamtzeit“ muss eine Dauer sein (z. B. „95 min“ oder „3 h 30 min“).' });
     } else if (key === 'source') {
       if (SOURCE_RE.test(v)) recipe.source = v;
       else errors.push({ line: i + 1, message: '„Quelle“ muss genau ein Link sein (nur https).' });
@@ -328,6 +336,7 @@ export function parse(source: string): Parsed {
   }
   closeStep();
 
+  if (recipe.total === undefined) warnings.push({ line: 1, message: '„Gesamtzeit“ fehlt: Minuten vom Lesen bis zum Essen auf dem Tisch, mit allen Wartezeiten (für den Zeitfilter).' });
   if (!recipe.sections.some((sec) => sec.steps.length)) errors.push({ line: lines.length, message: 'Das Rezept hat noch keine Schritte.' });
   for (const sec of recipe.sections) {
     for (const st of sec.steps) {
@@ -393,7 +402,8 @@ export function allSteps(r: Recipe): { step: Step; section: Section; n: number }
 export const TEMPLATE = `# Neues Rezept
 Untertitel: in einem Satz, was es ist
 Ergibt: 4 Portionen
-Zeit: 30 min
+Zeit: 20 min Arbeit
+Gesamtzeit: 35 min
 Schlagworte: Kochen
 Geräte: Topf, Schüssel
 

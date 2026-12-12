@@ -162,8 +162,15 @@ test('cookbooks are separate, roles decide who may write what', async () => {
   assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [made] }, kid.cookie)).data.accepted, 1);
   const madeFake = { ...made, id: 'm2', data: { ...made.data, id: 'm2', author: { id: owner.id, name: 'Mama' } } };
   assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [madeFake] }, kid.cookie)).data.rejected, 1);
+  // favourites: everyone their own; removing one and marking the recipe again works for readers too
+  const favId = kid.id + '.r1';
+  const fav = (t: number, who = kid.id) => ({ store: 'favorites', id: favId, updated: t, data: { id: favId, recipeId: 'r1', author: { id: who, name: 'Ben' }, created: t } });
+  assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [fav(clock)] }, kid.cookie)).data.accepted, 1);
+  assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [{ store: 'favorites', id: favId, updated: clock + 1, deleted: true }] }, kid.cookie)).data.accepted, 1);
+  assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [fav(clock + 2)] }, kid.cookie)).data.accepted, 1);
+  assert.equal((await call('/api/records?cookbook=' + BOOK, { records: [fav(clock + 3, owner.id)] }, kid.cookie)).data.rejected, 1);
   const all = await call('/api/records?cookbook=' + BOOK, undefined, kid.cookie);
-  assert.deepEqual(all.data.records.map((r: { id: string; deleted: boolean }) => r.id + (r.deleted ? '†' : '')).sort(), ['butter', 'c1†', 'm1', 'r1', 'v1']);
+  assert.deepEqual(all.data.records.map((r: { id: string; deleted: boolean }) => r.id + (r.deleted ? '†' : '')).sort(), ['butter', 'c1†', favId, 'm1', 'r1', 'v1'].sort());
 });
 
 test('photos: bytes only for members, deleting the photo record drops them', async () => {

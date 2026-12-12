@@ -3,6 +3,7 @@
 // is tried with the explanations first, then without them, then a little smaller, then without subtitle and equipment
 // (larger type matters more at the stove), then smaller still. Only a recipe that is still too long gets a second
 // page.
+import { timeLine } from '../recipe/time.ts';
 import { allSteps, inline, type Recipe } from '../recipe/format.ts';
 import { show, type Choice } from '../recipe/units.ts';
 import { Pdf, wrap, wrapRuns, width, type Rgb, type Run } from './pdf.ts';
@@ -93,7 +94,7 @@ function layout(r: Recipe, opts: PdfOptions, fit: Fit): Pdf {
     }
   }
   y += 3 * k;
-  const meta = [opts.yieldText ? 'Ergibt ' + opts.yieldText : '', r.time ? 'Zeit: ' + r.time : '', `Version ${opts.version} vom ${new Date(opts.date).toLocaleDateString('de-DE')}`].filter(Boolean);
+  const meta = [opts.yieldText ? 'Ergibt ' + opts.yieldText : '', timeLine(r) ? 'Zeit: ' + timeLine(r) : '', `Version ${opts.version} vom ${new Date(opts.date).toLocaleDateString('de-DE')}`].filter(Boolean);
   for (const l of wrap(meta.join('   ·   '), 'R', size.meta, W)) {
     pdf.text(M, y + size.meta, l, 'R', size.meta, MUTED);
     y += lh(size.meta);
@@ -147,7 +148,7 @@ function layout(r: Recipe, opts: PdfOptions, fit: Fit): Pdf {
     const textLines = runs.length ? wrapRuns(runs, size.text, tw) : [];
     const extras = [
       ...step.callouts.map((c) => wrapRuns([{ s: '! ' + c, font: 'B', color: TOMATO }], size.extra, tw)),
-      ...step.timers.map((t) => wrapRuns([{ s: 'Timer ' + t.label + ': ', font: 'B', color: ACCENT }, { s: t.text, font: 'R', color: ACCENT }], size.extra, tw)),
+      ...step.timers.map((t) => wrapRuns([{ s: 'Timer ' + t.label + ', dann: ', font: 'B', color: ACCENT }, { s: t.text, font: 'R', color: ACCENT }], size.extra, tw)),
     ];
     const noteLines = notes.map((nl) => wrapRuns(nl, size.note, tw - 8 * k));
     const rightH =

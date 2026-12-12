@@ -48,6 +48,13 @@ export interface Cooked extends Base {
   created: number;
 }
 
+/** a recipe is a favourite of one person; id = <person>.<recipe>, so marking it on two devices is the same record */
+export interface Favorite extends Base {
+  recipeId: string;
+  author: Author;
+  created: number;
+}
+
 /**
  * A photo of a dish. The bytes are not a record: they live in the local store `blobs` until uploaded
  * (/api/photos?cookbook=…&id=…&size=full|thumb) and are fetched from there on other devices.

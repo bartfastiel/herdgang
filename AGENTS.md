@@ -55,6 +55,13 @@ node tools/bls.ts <BLS_4_0_Daten_2025_DE.xlsx>     # rebuild nutrition/bls.json 
   them (`POST /api/photos`, before the records), and the record in store `photos` says recipe and author. Bytes live in
   the SQLite table `photos` (so the nightly backup has them) and are dropped when the record is deleted. Everyone in
   the cookbook may add photos in their own name, like comments; the newest one shows on the recipe and the start page.
+- **Start page (Daniel, 2026-12-12)**: opens with the person's favourites, the one not made for the longest time first
+  (store `favorites`, per person, id `<user>.<recipe>`; „made“ = store `cooked`). Filters combine: search, time and any
+  number of tags (intersection); each choice shows how many recipes it leaves. Tag groups: `src/recipe/tags.ts`. The time
+  is the header `Gesamtzeit:` (reading until the food is on the table, all waiting included), `src/recipe/time.ts`.
+- **While cooking (Daniel's feedback, 2026-12-09)**: tapping a step or an ingredient line fades it, tapping again brings
+  it back; timers read „10 min, dann: …“ so it is clear that the action comes after the time; nuts and kernels can be
+  shown in handfuls.
 - **Nutrition facts (Daniel, 2026-10-21)**: from the Bundeslebensmittelschlüssel (BLS) 4.0 of the Max Rubner-Institut,
   open data under CC BY 4.0 – the same source Triggerfinder uses. `nutrition/bls.json` is an extract (code, name, eight
   values per 100 g, about 0.6 MB, 200 KB compressed); the build hashes it into `assets/`, the service worker keeps it

@@ -8,6 +8,7 @@ a file and prints the two-column layout. Keywords are German because the recipes
 Untertitel: one sentence: what it is and what makes it special
 Ergibt: 12 Stück                      ← yield, always starting with a number (used for scaling)
 Zeit: 30 min Arbeit, 3 h gesamt
+Gesamtzeit: 200 min                   ← from starting to read until the food is on the table
 Schlagworte: Backen, Kuchen, Süß      ← tags for filtering
 Geräte: Auflaufform 20 × 30 cm, Topf  ← equipment
 Hinweis: shown above the steps (e.g. „take the butter out of the fridge 1 h before“)
@@ -25,6 +26,11 @@ Timer: 25 min – Brownies aus dem Ofen nehmen
 
 ## Rules
 
+- `Gesamtzeit:` is one duration („95 min“, „3 h 30 min“) and feeds the filter „Wie viel Zeit hast du?“: 5 min for
+  reading and getting things ready, then everything one after the other – work, preheating, baking, rising, resting,
+  chilling, cooling until it can be eaten. What runs at the same time counts once; optional steps and `Variante`
+  sections do not count. Without it the app estimates from `Zeit:`.
+- `Schlagworte:` – prefer the tags listed in `src/recipe/tags.ts`; the filter groups them.
 - The header ends at the first blank line. Steps are separated by blank lines.
 - Ingredient lines (`- `) belong to the step they start. Read from top to bottom they form the complete ingredient
   list. An ingredient used in two steps appears twice with the respective amount.

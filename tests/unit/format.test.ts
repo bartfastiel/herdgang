@@ -29,7 +29,7 @@ Timer: 1 h 30 min – Pfanne vom Herd nehmen
 test('parses header, sections, steps, ingredients, callouts and timers', () => {
   const { recipe, errors, warnings } = parse(SAMPLE);
   assert.deepEqual(errors, []);
-  assert.deepEqual(warnings, []);
+  assert.deepEqual(warnings.map((w) => w.line), [1], 'only the missing „Gesamtzeit“');
   assert.equal(recipe.title, 'Probierteig');
   assert.equal(recipe.subtitle, 'nur für Tests');
   assert.deepEqual(recipe.yield, { amount: 4, unit: 'Portionen' });
@@ -130,6 +130,10 @@ test('grams by default, counts for countable things', () => {
   assert.equal(amountText(pinch, 2), '2 Prisen');
   const oil = parseIngredient('30 g Olivenöl', 1, p);
   assert.equal(amountText(oil, 1, 'EL'), '≈ 2 EL');
+  const nuts = parseIngredient('60 g Cashewkerne, ungesalzen', 1, p);
+  assert.ok(choices(nuts).includes('hand'));
+  assert.equal(amountText(nuts, 1, 'hand'), '≈ 2½ Handvoll');
+  assert.ok(!choices(parseIngredient('100 g Mandeln, gemahlen', 1, p)).includes('hand'));
   const range = parseIngredient('7–15 g Salz', 1, p);
   assert.equal(amountText(range, 2), '14–30 g');
   const free = parseIngredient('Pfeffer, frisch gemahlen', 1, p);

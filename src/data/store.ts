@@ -3,10 +3,10 @@
 // One database per cookbook (herdgang-<cookbook id>), so switching cookbooks never mixes data. Every change sets
 // `updated`; deleting leaves a tombstone ({id, deleted: true}) so other devices learn about it. Local mode (no server)
 // and previews (…/pr-<nr>/) get databases of their own and never sync.
-import type { Base, Comment, Cooked, FoodChoice, Photo, RecipeRec, Revision } from './types.ts';
+import type { Base, Comment, Cooked, Favorite, FoodChoice, Photo, RecipeRec, Revision } from './types.ts';
 
-export type StoreName = 'recipes' | 'revisions' | 'comments' | 'foods' | 'cooked' | 'photos';
-export const STORES: StoreName[] = ['recipes', 'revisions', 'comments', 'foods', 'cooked', 'photos'];
+export type StoreName = 'recipes' | 'revisions' | 'comments' | 'foods' | 'cooked' | 'photos' | 'favorites';
+export const STORES: StoreName[] = ['recipes', 'revisions', 'comments', 'foods', 'cooked', 'photos', 'favorites'];
 
 /** photo bytes kept on this device (own photos until uploaded, and always in local mode and previews) */
 export interface PhotoBlobs {
@@ -45,11 +45,18 @@ function changed(): void {
 function open(): Promise<IDBDatabase> {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(name, 4);
+      const req = indexedDB.open(name, 5);
       req.onupgradeneeded = () => {
         const db = req.result;
-        for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+        let added = false;
+        for (const s of STORES)
+          if (!db.objectStoreNames.contains(s)) {
+            db.createObjectStore(s, { keyPath: 'id' });
+            added = true;
+          }
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+        // an older app version skipped records of stores it did not know: fetch everything once more
+        else if (added) (req.transaction as IDBTransaction).objectStore('meta').delete('cursor');
         if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
       };
       req.onsuccess = () => resolve(req.result);
@@ -157,21 +164,23 @@ export interface DataSet {
   foods: FoodChoice[];
   cooked: Cooked[];
   photos: Photo[];
+  favorites: Favorite[];
 }
 
 export async function loadAll(): Promise<DataSet> {
   const db = await open();
   const tx = db.transaction(STORES, 'readonly');
   const get = <T extends Base>(store: StoreName) => request(tx.objectStore(store).getAll() as IDBRequest<T[]>).then((rows) => rows.filter((r) => !r.deleted));
-  const [recipes, revisions, comments, foods, cooked, photos] = await Promise.all([
+  const [recipes, revisions, comments, foods, cooked, photos, favorites] = await Promise.all([
     get<RecipeRec>('recipes'),
     get<Revision>('revisions'),
     get<Comment>('comments'),
     get<FoodChoice>('foods'),
     get<Cooked>('cooked'),
     get<Photo>('photos'),
+    get<Favorite>('favorites'),
   ]);
-  return { recipes, revisions, comments, foods, cooked, photos };
+  return { recipes, revisions, comments, foods, cooked, photos, favorites };
 }
 
 export const newId = (): string => {
