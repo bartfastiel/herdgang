@@ -211,6 +211,9 @@ test('invites from the app: owners only; joining another cookbook keeps the acco
   assert.equal((await call('/api/invites/accept', { invite: code }, reader.cookie)).status, 200);
   const me = await call('/api/me', undefined, reader.cookie);
   assert.deepEqual(me.data.cookbooks.map((c: { name: string; role: string }) => c.name + ':' + c.role), ['Daniels Kochbuch:reader', 'Nachbarn:editor']);
+  // another device: for oneself, never for a member (that would be a key to the member's account)
+  assert.equal((await call('/api/invites', { cookbook: OTHER, user_id: reader.id }, owner.cookie)).status, 403);
+  assert.equal((await call('/api/invites', { cookbook: OTHER, user_id: owner.id }, owner.cookie)).status, 200);
   const members = await call('/api/members?cookbook=' + OTHER, undefined, owner.cookie);
   assert.ok(members.data.members.some((m: { name: string }) => m.name === 'Leser'));
   assert.equal((await call('/api/members/remove', { cookbook: OTHER, user_id: reader.id }, owner.cookie)).status, 200);

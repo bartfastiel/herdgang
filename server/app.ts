@@ -305,7 +305,8 @@ export function createApp(cfg: Config) {
       if (role(s.userId, b.cookbook) !== 'owner') throw new HttpError(403, 'forbidden', 'Nur wer das Kochbuch besitzt, kann einladen.');
       const r = typeof b.role === 'string' && ROLES.indexOf(b.role) >= 0 ? b.role : 'reader';
       const userId = typeof b.user_id === 'string' && b.user_id ? b.user_id : undefined;
-      if (userId) role(userId, b.cookbook);
+      // a device invite signs in as that person, with all their cookbooks: only for oneself (for others: command line)
+      if (userId && userId !== s.userId) throw new HttpError(403, 'forbidden', 'Ein weiteres Gerät kann nur jede Person für sich selbst einladen.');
       const name = text(b.name, 40);
       if (!userId && !name) throw new HttpError(400, 'bad_request', 'Bitte einen Namen angeben.');
       const inv = createInvite(db, { cookbookId: b.cookbook as string, name, userId, role: r, createdBy: s.userId, now: now() });
